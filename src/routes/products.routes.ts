@@ -1,5 +1,6 @@
 import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { Product } from '../models/product.model';
+import { Op } from 'sequelize';
 
 export default async function productRoutes(fastify: FastifyInstance) {
   // Get all products
@@ -104,6 +105,7 @@ export default async function productRoutes(fastify: FastifyInstance) {
     }
   );
 
+  // Delete product
   fastify.delete(
     '/delete-product/:id',
     async (request: FastifyRequest, reply: FastifyReply) => {
@@ -127,6 +129,45 @@ export default async function productRoutes(fastify: FastifyInstance) {
         });
       } catch (err) {
         fastify.log.error(err as Error, 'Failed to delete product');
+        return reply.code(500).send({
+          success: false,
+          message: 'Internal Server Error',
+        });
+      }
+    }
+  );
+
+  // Search product by name
+  fastify.get(
+    '/products/search',
+    async (request: FastifyRequest, reply: FastifyReply) => {
+      try {
+        const { name } = request.query as {
+          name: string;
+        };
+
+        if (!name) {
+          return reply.code(400).send({
+            success: false,
+            message: "Query parameter 'name' is required",
+          });
+        }
+
+        const products = await Product.findAll({
+          where: {
+            name: {
+              [Op.like]: `%${name}%`,
+            },
+          },
+        });
+
+        return reply.code(200).send({
+          success: true,
+          message: 'List of products',
+          data: products,
+        });
+      } catch (err) {
+        fastify.log.error(err as Error, 'Failed to search product');
         return reply.code(500).send({
           success: false,
           message: 'Internal Server Error',
