@@ -103,4 +103,35 @@ export default async function productRoutes(fastify: FastifyInstance) {
       }
     }
   );
+
+  fastify.delete(
+    '/delete-product/:id',
+    async (request: FastifyRequest, reply: FastifyReply) => {
+      try {
+        const { id } = request.params as { id: string };
+
+        const product = await Product.findByPk(id);
+
+        if (!product) {
+          return reply.code(404).send({
+            success: false,
+            message: 'Product not found',
+          });
+        }
+
+        await product.destroy();
+
+        return reply.code(200).send({
+          success: true,
+          message: 'Product deleted successfully',
+        });
+      } catch (err) {
+        fastify.log.error(err as Error, 'Failed to delete product');
+        return reply.code(500).send({
+          success: false,
+          message: 'Internal Server Error',
+        });
+      }
+    }
+  );
 }
