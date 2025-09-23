@@ -8,10 +8,18 @@ export default async function productRoutes(fastify: FastifyInstance) {
     '/products',
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
-        const { name, sort_field, sort_order } = request.query as {
+        const {
+          name,
+          sort_field,
+          sort_order,
+          page = 1,
+          limit = 10,
+        } = request.query as {
           name?: string;
           sort_field?: 'name' | 'price' | 'stock';
           sort_order?: 'asc' | 'desc';
+          page?: number;
+          limit?: number;
         };
 
         const options: FindOptions<InferAttributes<Product>> = {};
@@ -24,23 +32,34 @@ export default async function productRoutes(fastify: FastifyInstance) {
 
         if (sort_field && sort_order) {
           const allowedFields = ['name', 'price', 'stock'];
-
           if (!allowedFields.includes(sort_field)) {
             return reply.code(400).send({
               success: false,
               message: 'Invalid sort field. Use name, price, or stock.',
             });
           }
-
           options.order = [[sort_field, sort_order.toUpperCase()]];
         }
 
-        const products = await Product.findAll(options);
+        const safeLimit = Math.min(Number(limit) || 10, 100);
+        const safePage = Math.max(Number(page) || 1, 1);
+        const offset = (safePage - 1) * safeLimit;
+
+        options.limit = safeLimit;
+        options.offset = offset;
+
+        const { count, rows } = await Product.findAndCountAll(options);
 
         return reply.code(200).send({
           success: true,
           message: 'List of products',
-          data: products,
+          data: rows,
+          pagination: {
+            total: count,
+            page: safePage,
+            limit: safeLimit,
+            totalPages: Math.ceil(count / safeLimit),
+          },
         });
       } catch (err) {
         fastify.log.error(err as Error, 'Failed to fetch products');
