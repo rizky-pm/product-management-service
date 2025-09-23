@@ -1,14 +1,41 @@
 import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { Product } from '../models/product.model';
-import { Op } from 'sequelize';
+import { FindOptions, InferAttributes, Op } from 'sequelize';
 
 export default async function productRoutes(fastify: FastifyInstance) {
-  // Get all products
+  // Get all products with option to use search by name or sort
   fastify.get(
     '/products',
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
-        const products = await Product.findAll();
+        const { name, sort_field, sort_order } = request.query as {
+          name?: string;
+          sort_field?: 'name' | 'price' | 'stock';
+          sort_order?: 'asc' | 'desc';
+        };
+
+        const options: FindOptions<InferAttributes<Product>> = {};
+
+        if (name) {
+          options.where = {
+            name: { [Op.like]: `%${name}%` },
+          };
+        }
+
+        if (sort_field && sort_order) {
+          const allowedFields = ['name', 'price', 'stock'];
+
+          if (!allowedFields.includes(sort_field)) {
+            return reply.code(400).send({
+              success: false,
+              message: 'Invalid sort field. Use name, price, or stock.',
+            });
+          }
+
+          options.order = [[sort_field, sort_order.toUpperCase()]];
+        }
+
+        const products = await Product.findAll(options);
 
         return reply.code(200).send({
           success: true,
@@ -129,45 +156,6 @@ export default async function productRoutes(fastify: FastifyInstance) {
         });
       } catch (err) {
         fastify.log.error(err as Error, 'Failed to delete product');
-        return reply.code(500).send({
-          success: false,
-          message: 'Internal Server Error',
-        });
-      }
-    }
-  );
-
-  // Search product by name
-  fastify.get(
-    '/products/search',
-    async (request: FastifyRequest, reply: FastifyReply) => {
-      try {
-        const { name } = request.query as {
-          name: string;
-        };
-
-        if (!name) {
-          return reply.code(400).send({
-            success: false,
-            message: "Query parameter 'name' is required",
-          });
-        }
-
-        const products = await Product.findAll({
-          where: {
-            name: {
-              [Op.like]: `%${name}%`,
-            },
-          },
-        });
-
-        return reply.code(200).send({
-          success: true,
-          message: 'List of products',
-          data: products,
-        });
-      } catch (err) {
-        fastify.log.error(err as Error, 'Failed to search product');
         return reply.code(500).send({
           success: false,
           message: 'Internal Server Error',
