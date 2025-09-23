@@ -71,6 +71,37 @@ export default async function productRoutes(fastify: FastifyInstance) {
     }
   );
 
+  // Get product by id
+  fastify.get(
+    '/product/:id',
+    async (request: FastifyRequest, reply: FastifyReply) => {
+      try {
+        const { id } = request.params as { id: string };
+
+        const product = await Product.findByPk(id);
+
+        if (!product) {
+          return reply.code(404).send({
+            success: false,
+            message: 'Product not found',
+          });
+        }
+
+        return reply.code(200).send({
+          success: true,
+          message: `Product with id ${id}`,
+          data: product,
+        });
+      } catch (err) {
+        fastify.log.error(err as Error, 'Failed to fetch product');
+        return reply.code(500).send({
+          success: false,
+          message: 'Internal Server Error',
+        });
+      }
+    }
+  );
+
   // Add new product
   fastify.post(
     '/add-new-product',
